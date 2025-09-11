@@ -1,23 +1,12 @@
 from django.shortcuts import render
+from django.core.paginator import Paginator
 import folium
 from .models import Localisation
 from folium.plugins import FastMarkerCluster, Fullscreen, LocateControl
-from folium import plugins
-from django.db.models import Q
 
 # Create your views here.
 def index(request):
-    # Récupération des paramètres de recherche
-    search_query = request.GET.get('search', '')
-    search_type = request.GET.get('search_type', 'ville')
-
-    # Filtrage des localisations en fonction de la recherche
     localisations = Localisation.objects.all()
-    if search_query:
-        if search_type == 'ville':
-            localisations = localisations.filter(ville__icontains=search_query)
-        else:  # search_type == 'departement'
-            localisations = localisations.filter(departement__icontains=search_query)
 
     # Create a folium map carte centred on Chelles
     m = folium.Map(location=[48.866667, 2.333333], zoom_start=12, tiles='CartoDB positron')
@@ -59,21 +48,29 @@ def index(request):
             icon=icon
         ).add_to(marker_cluster)
 
-    # Add legend
-    legend_html = """
-    <div style="position: fixed; bottom: 50px; left: 50px; z-index: 1000; background-color: white; 
-    padding: 10px; border: 2px solid grey; border-radius: 5px; font-family: Arial, sans-serif;">
-        <h4 style="margin-top: 0;">Légende</h4>
-        <p><i class="fa fa-circle" style="color: green;"></i> 4 fleurs</p>
-        <p><i class="fa fa-circle" style="color: orange;"></i> 3 fleurs</p>
-        <p><i class="fa fa-circle" style="color: purple;"></i> 2 fleurs</p>
-        <p><i class="fa fa-circle" style="color: darkgreen;"></i> 1 fleur</p>
-    </div>
-    """
-    m.get_root().html.add_child(folium.Element(legend_html))
 
     context = {
         'map': m._repr_html_(),
-        'search_query': search_query,
+        'total_results': localisations.count(),
     }
     return render(request, 'index.html', context)
+
+
+
+
+def list_view(request):
+    localisations = Localisation.objects.all()
+    
+    # Order by ville by default
+    localisations = localisations.order_by('ville')
+    
+    # Pagination
+    paginator = Paginator(localisations, 12)  # 12 results per page
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+    
+    context = {
+        'page_obj': page_obj,
+        'total_results': paginator.count,
+    }
+    return render(request, 'list_view.html', context)

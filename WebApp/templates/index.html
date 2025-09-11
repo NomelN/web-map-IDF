@@ -1,7 +1,69 @@
 {% extends 'base.html' %}
 
 {% block content %}
+<div style="position: relative; height: 100vh;">
+    <!-- View Toggle Buttons on Map -->
+    <div style="position: absolute; top: 10px; right: 10px; z-index: 1000;">
+        <div class="btn-group-vertical" role="group">
+            <a href="{% url 'list_view' %}" class="btn btn-sm btn-primary mb-1" title="Liste">
+                <i class="fa fa-list"></i>
+            </a>
+            <button id="legend-toggle" class="btn btn-sm btn-outline-primary" title="Légende">
+                <i class="fa fa-info-circle"></i>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Legend (Hidden by default) -->
+    <div id="map-legend" style="position: absolute; top: 10px; right: 60px; z-index: 1000; background-color: white; 
+    padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: Arial, sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.2); display: none;">
+        <h5 style="margin: 0 0 8px 0; font-size: 14px;">Légende</h5>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: green; font-size: 10px;"></i> 4 fleurs</div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: orange; font-size: 10px;"></i> 3 fleurs</div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: purple; font-size: 10px;"></i> 2 fleurs</div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: darkgreen; font-size: 10px;"></i> 1 fleur</div>
+        </div>
+    </div>
+    
+    <!-- Fullscreen Map -->
+    <div style="height: 100vh;">
+        {{map|safe}}
+    </div>
+</div>
 
-{{map|safe}}
+<style>
+/* Make sure the map fills the entire viewport */
+#map {
+    height: 100vh !important;
+}
+
+/* Remove scrollbars */
+body, html {
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const legendToggle = document.getElementById('legend-toggle');
+    const mapLegend = document.getElementById('map-legend');
+    
+    legendToggle.addEventListener('click', function() {
+        if (mapLegend.style.display === 'none') {
+            mapLegend.style.display = 'block';
+            legendToggle.classList.remove('btn-outline-primary');
+            legendToggle.classList.add('btn-primary');
+        } else {
+            mapLegend.style.display = 'none';
+            legendToggle.classList.remove('btn-primary');
+            legendToggle.classList.add('btn-outline-primary');
+        }
+    });
+});
+</script>
 
 {% endblock %}
