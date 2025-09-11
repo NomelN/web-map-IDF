@@ -15,18 +15,49 @@ class Command(BaseCommand):
                 )
 
         records = []
-        with open(data_file, 'r') as csvfile:
+        with open(data_file, 'r', encoding='utf-8') as csvfile:
             reader = csv.DictReader(csvfile, delimiter=";")
 
             for row in reader:
                 latitude, longitude = map(float, row['wgs84'].split(','))
                 row['latitude'] = latitude
                 row['longitude'] = longitude
+                
+                # Convert code_postal to integer
+                row['code_postal'] = int(float(row['code_postal']))
+                
+                # Convert departement to integer (extract first 2 digits)
+                row['departement'] = int(float(row['departement']))
+                
+                # Clean ville name - remove all variations of CEDEX
+                ville = row['ville']
+                ville = ville.replace(' CEDEX', '').replace(' Cedex', '').replace(' cedex', '')
+                ville = ville.replace('CEDEX ', '').replace('Cedex ', '').replace('cedex ', '')
+                ville = ville.replace('CEDEX', '').replace('Cedex', '').replace('cedex', '')
+                row['ville'] = ville.strip()
+                
                 records.append({k: row[k] for k in keys})
 
-        # add the data to the database
+        # Remove duplicates based on ville + code_postal combination
+        unique_records = {}
         for record in records:
-            Localisation.objects.get_or_create(
+            key = (record['ville'], record['code_postal'])
+            if key not in unique_records:
+                unique_records[key] = record
+            else:
+                # Keep the record with better quality (longer address or more specific data)
+                existing = unique_records[key]
+                if len(record['adresse_2']) > len(existing['adresse_2']):
+                    unique_records[key] = record
+
+        # Clear existing data to avoid conflicts
+        self.stdout.write('Clearing existing data...')
+        Localisation.objects.all().delete()
+
+        # add the data to the database
+        self.stdout.write(f'Loading {len(unique_records)} unique records...')
+        for record in unique_records.values():
+            Localisation.objects.create(
                 mairie=record['mairie'],
                 ville=record['ville'],
                 adresse=record['adresse_2'],
@@ -36,3 +67,5 @@ class Command(BaseCommand):
                 latitude=record['latitude'],
                 label_vvf=record['label_vvf'],
             )
+        
+        self.stdout.write(self.style.SUCCESS(f'Successfully loaded {len(unique_records)} localisations'))

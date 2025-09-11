@@ -37,7 +37,7 @@ def index(request):
             <h3 style='color: #2c3e50; margin-bottom: 10px;'>{localisation.label_vvf}</h3>
             <p style='margin: 5px 0;'><strong>Ville:</strong> {localisation.ville}</p>
             <p style='margin: 5px 0;'><strong>Adresse:</strong> {localisation.adresse}</p>
-            <p style='margin: 5px 0;'><strong>Code postal:</strong> {int(localisation.code_postal)}</p>
+            <p style='margin: 5px 0;'><strong>Code postal:</strong> {localisation.code_postal}</p>
             <p style='margin: 5px 0;'><strong>Département:</strong> {localisation.departement}</p>
         </div>
         """
