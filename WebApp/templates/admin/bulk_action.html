@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_modify %}
+
+{% block title %}{{ action_name }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label='WebApp' %}">WebApp</a>
+&rsaquo; <a href="{% url 'admin:WebApp_localisation_changelist' %}">Localisations</a>
+&rsaquo; {{ action_name }}
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>{{ action_name }}</h1>
+
+<p>Vous allez appliquer cette action à {{ queryset|length }} localisation{{ queryset|length|pluralize }}:</p>
+
+<ul>
+{% for obj in queryset %}
+    <li>{{ obj.ville }} - {{ obj.departement }}</li>
+{% endfor %}
+</ul>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <input type="hidden" name="action" value="bulk_update_label">
+    {% for obj in queryset %}
+        <input type="hidden" name="_selected_action" value="{{ obj.pk }}">
+    {% endfor %}
+    
+    <div class="submit-row">
+        <input type="submit" name="apply" value="Appliquer" class="default">
+        <a href="{% url 'admin:WebApp_localisation_changelist' %}" class="button">Annuler</a>
+    </div>
+</form>
+{% endblock %}
