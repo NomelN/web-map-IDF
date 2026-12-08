@@ -18,10 +18,14 @@ def _normalize(text):
 def index(request):
     localisations = Localisation.objects.all()
 
-    # Create a folium map carte centred on Chelles
+    # Commune choisie depuis la liste (?commune=<id>)
+    commune_id = request.GET.get('commune', '')
+    selected = next((loc for loc in localisations if str(loc.pk) == commune_id), None)
+
+    # Carte centrée sur la commune choisie, sinon sur Paris
     m = folium.Map(
-        location=[48.866667, 2.333333],
-        zoom_start=12,
+        location=[selected.latitude, selected.longitude] if selected else [48.866667, 2.333333],
+        zoom_start=15 if selected else 12,
         # Plan IGN (Géoplateforme) : gratuit, sans clé API
         tiles=(
             'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0'
@@ -61,12 +65,13 @@ def index(request):
         else:
             icon = folium.Icon(color='darkgreen', icon='info-sign')
 
-        # Add marker
+        # Add marker. La commune choisie reste hors des regroupements, fiche ouverte
+        is_selected = selected is not None and localisation.pk == selected.pk
         folium.Marker(
             location=[localisation.latitude, localisation.longitude],
-            popup=folium.Popup(popup_content, max_width=300),
+            popup=folium.Popup(popup_content, max_width=300, show=is_selected),
             icon=icon
-        ).add_to(marker_cluster)
+        ).add_to(m if is_selected else marker_cluster)
 
 
     context = {

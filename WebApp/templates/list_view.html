@@ -86,6 +86,9 @@
                                             <i class="fa fa-globe text-muted mr-2"></i>
                                             <small class="text-muted">{{ localisation.latitude }}, {{ localisation.longitude }}</small>
                                         </p>
+                                        <a href="{% url 'index' %}?commune={{ localisation.pk }}" class="btn btn-sm btn-outline-primary mt-2">
+                                            <i class="fa fa-map-marked-alt"></i> Voir sur la carte
+                                        </a>
                                     </div>
                                 </div>
                             </div>
@@ -125,6 +128,9 @@
                                         <span><i class="fa fa-envelope"></i> {{ localisation.code_postal }}</span>
                                         <span><i class="fa fa-map"></i> Dépt. {{ localisation.departement }}</span>
                                     </div>
+                                    <a href="{% url 'index' %}?commune={{ localisation.pk }}" class="btn btn-sm btn-outline-primary btn-block mt-3">
+                                        <i class="fa fa-map-marked-alt"></i> Voir sur la carte
+                                    </a>
                                 </div>
                             </div>
                         </div>
