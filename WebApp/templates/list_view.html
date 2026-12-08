@@ -23,9 +23,26 @@
                     </div>
                 </div>
                 
-                <div class="mt-3">
+                <!-- Search -->
+                <form method="get" action="{% url 'list_view' %}" class="mt-3" role="search">
+                    <div class="input-group">
+                        <input type="search" name="q" value="{{ query }}" class="form-control"
+                               placeholder="Ville, code postal ou département"
+                               aria-label="Rechercher une ville, un code postal ou un département">
+                        <div class="input-group-append">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fa fa-search"></i> Rechercher
+                            </button>
+                            {% if query %}
+                            <a href="{% url 'list_view' %}" class="btn btn-outline-secondary">Effacer</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </form>
+
+                <div class="mt-2">
                     <small class="text-muted">
-                        {{ total_results }} résultat{{ total_results|pluralize }}
+                        {{ total_results }} résultat{{ total_results|pluralize }}{% if query %} pour « {{ query }} »{% endif %}
                         (page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }})
                     </small>
                 </div>
@@ -41,25 +58,12 @@
                 {% for localisation in page_obj %}
                 <div class="card mb-3 shadow-sm">
                     <div class="row no-gutters">
-                        <div class="col-md-2 d-flex align-items-center justify-content-center p-3">
-                            <div class="text-center">
-                                {% if localisation.label_vvf == "4 fleurs" %}
-                                    <div class="badge badge-success badge-lg mb-2">4 🌸</div>
-                                {% elif localisation.label_vvf == "3 fleurs" %}
-                                    <div class="badge badge-warning badge-lg mb-2">3 🌸</div>
-                                {% elif localisation.label_vvf == "2 fleurs" %}
-                                    <div class="badge badge-info badge-lg mb-2">2 🌸</div>
-                                {% else %}
-                                    <div class="badge badge-secondary badge-lg mb-2">1 🌸</div>
-                                {% endif %}
-                                <div class="small text-muted">{{ localisation.label_vvf }}</div>
-                            </div>
-                        </div>
-                        <div class="col-md-10">
+                        <div class="col-12">
                             <div class="card-body">
                                 <div class="row">
                                     <div class="col-md-6">
-                                        <h5 class="card-title mb-2">{{ localisation.ville }}</h5>
+                                        <h3 class="card-title ville-nom mb-1">{{ localisation.ville }}</h3>
+                                        <span class="badge badge-pill mb-2 {% if localisation.label_vvf == "4 fleurs" %}badge-success{% elif localisation.label_vvf == "3 fleurs" %}badge-warning{% elif localisation.label_vvf == "2 fleurs" %}badge-info{% else %}badge-secondary{% endif %}">🌸 {{ localisation.label_vvf }}</span>
                                         <p class="card-text mb-1">
                                             <i class="fa fa-building text-muted mr-2"></i>
                                             {{ localisation.mairie }}
@@ -104,18 +108,12 @@
                     <div class="col-md-6 col-lg-4 mb-4">
                         <div class="card h-100 shadow-sm">
                             <div class="card-header text-center">
-                                {% if localisation.label_vvf == "4 fleurs" %}
-                                    <span class="badge badge-success badge-lg">4 🌸</span>
-                                {% elif localisation.label_vvf == "3 fleurs" %}
-                                    <span class="badge badge-warning badge-lg">3 🌸</span>
-                                {% elif localisation.label_vvf == "2 fleurs" %}
-                                    <span class="badge badge-info badge-lg">2 🌸</span>
-                                {% else %}
-                                    <span class="badge badge-secondary badge-lg">1 🌸</span>
-                                {% endif %}
+                                <h3 class="ville-nom mb-0">{{ localisation.ville }}</h3>
                             </div>
                             <div class="card-body d-flex flex-column">
-                                <h5 class="card-title">{{ localisation.ville }}</h5>
+                                <div>
+                                    <span class="badge badge-pill mb-2 {% if localisation.label_vvf == "4 fleurs" %}badge-success{% elif localisation.label_vvf == "3 fleurs" %}badge-warning{% elif localisation.label_vvf == "2 fleurs" %}badge-info{% else %}badge-secondary{% endif %}">🌸 {{ localisation.label_vvf }}</span>
+                                </div>
                                 <p class="card-text small">
                                     <i class="fa fa-building text-muted"></i> {{ localisation.mairie }}
                                 </p>
@@ -149,12 +147,12 @@
         <ul class="pagination justify-content-center">
             {% if page_obj.has_previous %}
                 <li class="page-item">
-                    <a class="page-link" href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}page=1">
+                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page=1">
                         <i class="fa fa-angle-double-left"></i> Première
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
                         <i class="fa fa-angle-left"></i> Précédente
                     </a>
                 </li>
@@ -167,19 +165,19 @@
                     </li>
                 {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
                     <li class="page-item">
-                        <a class="page-link" href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
+                        <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
                     </li>
                 {% endif %}
             {% endfor %}
             
             {% if page_obj.has_next %}
                 <li class="page-item">
-                    <a class="page-link" href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
+                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
                         Suivante <i class="fa fa-angle-right"></i>
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}page={{ page_obj.paginator.num_pages }}">
+                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ page_obj.paginator.num_pages }}">
                         Dernière <i class="fa fa-angle-double-right"></i>
                     </a>
                 </li>
@@ -190,11 +188,11 @@
 </div>
 
 <style>
-.badge-lg {
-    font-size: 1rem;
-    padding: 0.5rem 0.75rem;
+.ville-nom {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #2c3e50;
 }
-
 
 .card:hover {
     transform: translateY(-2px);
@@ -209,24 +207,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const listView = document.getElementById('list-view');
     const gridView = document.getElementById('grid-view');
     
-    // Toggle between list and grid view
+    function showGrid(grid) {
+        listView.style.display = grid ? 'none' : 'block';
+        gridView.style.display = grid ? 'block' : 'none';
+        gridToggle.classList.toggle('btn-primary', grid);
+        gridToggle.classList.toggle('btn-outline-primary', !grid);
+    }
+
+    // Le choix liste/grille survit à une recherche ou à un changement de page
+    showGrid(sessionStorage.getItem('vue') === 'grille');
+
     gridToggle.addEventListener('click', function() {
-        if (listView.style.display !== 'none') {
-            // Switch to grid view
-            listView.style.display = 'none';
-            gridView.style.display = 'block';
-            gridToggle.classList.remove('btn-outline-primary');
-            gridToggle.classList.add('btn-primary');
-        } else {
-            // Switch to list view
-            listView.style.display = 'block';
-            gridView.style.display = 'none';
-            gridToggle.classList.remove('btn-primary');
-            gridToggle.classList.add('btn-outline-primary');
-        }
+        const grid = gridView.style.display === 'none';
+        sessionStorage.setItem('vue', grid ? 'grille' : 'liste');
+        showGrid(grid);
     });
-    
-    // No search functionality needed
 });
 </script>
 {% endblock %}

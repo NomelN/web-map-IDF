@@ -27,15 +27,18 @@
     </div>
     
     <!-- Fullscreen Map -->
-    <div style="height: 100vh;">
-        {{map|safe}}
-    </div>
+    <!-- Pas de |safe : le document de la carte doit rester échappé dans l'attribut srcdoc -->
+    <iframe id="map-frame" srcdoc="{{ map }}" title="Carte des villes et villages fleuris"
+            allow="fullscreen; geolocation" allowfullscreen></iframe>
 </div>
 
 <style>
 /* Make sure the map fills the entire viewport */
-#map {
-    height: 100vh !important;
+#map-frame {
+    display: block;
+    width: 100%;
+    height: 100vh;
+    border: 0;
 }
 
 /* Remove scrollbars */
