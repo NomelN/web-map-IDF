@@ -148,6 +148,7 @@ def index(request):
         'map': m.get_root().render(),
         'total_results': localisations.count(),
         **filters,
+        **_department_panel(filters),
     }
     return render(request, 'index.html', context)
 
@@ -271,11 +272,42 @@ def _bar(name, count, maximum, total, params):
     }
 
 
-def stats(request):
+def _department_counts():
+    """Nombre de communes par (département, niveau), avec les départements et niveaux présents."""
     rows = Localisation.objects.values('departement', 'label_vvf').annotate(n=Count('pk'))
     counts = {(row['departement'], row['label_vvf']): row['n'] for row in rows}
     codes = sorted({code for code, _ in counts})
     labels = sorted({label for _, label in counts}, reverse=True)
+    return counts, codes, labels
+
+
+def _department_panel(filters):
+    """Tableau des départements affiché sur la carte ; un clic filtre la carte sur le département."""
+    counts, codes, labels = _department_counts()
+    rows = []
+    for code in codes:
+        active = str(code) == filters['departement']
+        params = {'fleurs': filters['fleurs'], 'departement': '' if active else str(code)}
+        cells = [counts.get((code, label), 0) for label in labels]
+        rows.append({
+            'name': f'{code} - {DEPARTEMENTS.get(code, "")}',
+            'cells': cells,
+            'total': sum(cells),
+            'active': active,
+            # Le filtre « fleurs » est conservé ; recliquer sur le département actif l'enlève
+            'query': urlencode({k: v for k, v in params.items() if v}),
+        })
+    return {
+        'panel_labels': labels,
+        'panel_rows': rows,
+        'panel_column_totals': [sum(counts.get((code, label), 0) for code in codes) for label in labels],
+        'panel_total': sum(counts.values()),
+        'panel_all_query': urlencode({'fleurs': filters['fleurs']}) if filters['fleurs'] else '',
+    }
+
+
+def stats(request):
+    counts, codes, labels = _department_counts()
 
     by_code = {code: sum(counts.get((code, label), 0) for label in labels) for code in codes}
     by_label = {label: sum(counts.get((code, label), 0) for code in codes) for label in labels}

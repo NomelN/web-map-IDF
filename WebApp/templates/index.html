@@ -11,7 +11,10 @@
             <a href="{% url 'stats' %}" class="btn btn-sm btn-outline-primary mb-1 bg-white" title="Statistiques">
                 <i class="fa fa-chart-bar"></i>
             </a>
-            <button id="legend-toggle" class="btn btn-sm btn-outline-primary" title="Légende">
+            <button id="departements-toggle" class="btn btn-sm btn-outline-primary mb-1 bg-white" title="Communes par département" aria-controls="map-departements">
+                <i class="fa fa-chart-pie"></i>
+            </button>
+            <button id="legend-toggle" class="btn btn-sm btn-outline-primary" title="Légende" aria-controls="map-legend">
                 <i class="fa fa-info-circle"></i>
             </button>
         </div>
@@ -28,18 +31,55 @@
         </form>
     </div>
 
-    <!-- Legend (Hidden by default) -->
-    <div id="map-legend" style="position: absolute; top: 10px; right: 60px; z-index: 1000; background-color: white; 
-    padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: Arial, sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.2); display: none;">
-        <h5 style="margin: 0 0 8px 0; font-size: 14px;">Légende</h5>
-        <div style="display: flex; flex-direction: column; gap: 4px;">
-            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: green; font-size: 10px;"></i> 4 fleurs</div>
-            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: orange; font-size: 10px;"></i> 3 fleurs</div>
-            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: purple; font-size: 10px;"></i> 2 fleurs</div>
-            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: darkgreen; font-size: 10px;"></i> 1 fleur</div>
+    <!-- Panneaux (masqués par défaut), empilés sous les filtres -->
+    <div style="position: absolute; top: 64px; right: 60px; z-index: 1000; display: flex; flex-direction: column;
+                align-items: flex-end; gap: 8px; max-height: calc(100vh - 80px); overflow-y: auto; pointer-events: none;">
+
+        <div id="map-departements" style="pointer-events: auto; background-color: white; padding: 8px; border: 1px solid #ccc; border-radius: 4px;
+                    font-family: Arial, sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.2); display: none;">
+            <h5 style="margin: 0 0 6px 0; font-size: 14px;">Communes par département</h5>
+            <table class="table table-sm mb-1" style="font-size: 12px; font-variant-numeric: tabular-nums;">
+                <thead>
+                    <tr>
+                        <th scope="col">Département</th>
+                        {% for label in panel_labels %}<th scope="col" class="text-right" title="{{ label }}">{{ label|slice:":1" }}🌸</th>{% endfor %}
+                        <th scope="col" class="text-right">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in panel_rows %}
+                    <tr{% if row.active %} class="table-primary"{% endif %}>
+                        <th scope="row" class="font-weight-normal">
+                            <a href="{% url 'index' %}{% if row.query %}?{{ row.query }}{% endif %}"{% if row.active %} aria-current="true" class="font-weight-bold"{% endif %}>{{ row.name }}</a>
+                        </th>
+                        {% for count in row.cells %}<td class="text-right">{{ count }}</td>{% endfor %}
+                        <td class="text-right font-weight-bold">{{ row.total }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="font-weight-bold">
+                        <th scope="row"><a href="{% url 'index' %}{% if panel_all_query %}?{{ panel_all_query }}{% endif %}">Tous</a></th>
+                        {% for count in panel_column_totals %}<td class="text-right">{{ count }}</td>{% endfor %}
+                        <td class="text-right">{{ panel_total }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+            <small class="text-muted">Cliquez sur un département pour l'afficher.</small>
+        </div>
+
+        <div id="map-legend" style="pointer-events: auto; background-color: white; padding: 8px; border: 1px solid #ccc; border-radius: 4px;
+                    font-family: Arial, sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.2); display: none;">
+            <h5 style="margin: 0 0 8px 0; font-size: 14px;">Légende</h5>
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: green; font-size: 10px;"></i> 4 fleurs</div>
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: orange; font-size: 10px;"></i> 3 fleurs</div>
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: purple; font-size: 10px;"></i> 2 fleurs</div>
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 12px;"><i class="fa fa-circle" style="color: darkgreen; font-size: 10px;"></i> 1 fleur</div>
+            </div>
         </div>
     </div>
-    
+
     <!-- Fullscreen Map -->
     <!-- Pas de |safe : le document de la carte doit rester échappé dans l'attribut srcdoc -->
     <iframe id="map-frame" srcdoc="{{ map }}" title="Carte des villes et villages fleuris"
@@ -66,19 +106,24 @@ body, html {
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const legendToggle = document.getElementById('legend-toggle');
-    const mapLegend = document.getElementById('map-legend');
-    
-    legendToggle.addEventListener('click', function() {
-        if (mapLegend.style.display === 'none') {
-            mapLegend.style.display = 'block';
-            legendToggle.classList.remove('btn-outline-primary');
-            legendToggle.classList.add('btn-primary');
-        } else {
-            mapLegend.style.display = 'none';
-            legendToggle.classList.remove('btn-primary');
-            legendToggle.classList.add('btn-outline-primary');
+    // Chaque bouton ouvre ou ferme son panneau ; l'état est gardé quand la carte se recharge
+    [['legend-toggle', 'map-legend'], ['departements-toggle', 'map-departements']].forEach(function(pair) {
+        const toggle = document.getElementById(pair[0]);
+        const panel = document.getElementById(pair[1]);
+
+        function show(open) {
+            panel.style.display = open ? 'block' : 'none';
+            toggle.classList.toggle('btn-primary', open);
+            toggle.classList.toggle('btn-outline-primary', !open);
+            toggle.classList.toggle('bg-white', !open);
+            toggle.setAttribute('aria-expanded', open);
+            sessionStorage.setItem(pair[1], open ? 'ouvert' : 'ferme');
         }
+
+        show(sessionStorage.getItem(pair[1]) === 'ouvert');
+        toggle.addEventListener('click', function() {
+            show(panel.style.display === 'none');
+        });
     });
 });
 </script>
