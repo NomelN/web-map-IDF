@@ -1,0 +1,12 @@
+<select name="fleurs" class="form-control form-control-sm mr-2" style="width: auto;" aria-label="Nombre de fleurs" onchange="this.form.submit()">
+    <option value="">Toutes les fleurs</option>
+    {% for label in labels %}
+    <option value="{{ label }}"{% if label == fleurs %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+</select>
+<select name="departement" class="form-control form-control-sm mr-2" style="width: auto;" aria-label="Département" onchange="this.form.submit()">
+    <option value="">Tous les départements</option>
+    {% for code, nom in departements %}
+    <option value="{{ code }}"{% if code == departement %} selected{% endif %}>{{ code }} - {{ nom }}</option>
+    {% endfor %}
+</select>

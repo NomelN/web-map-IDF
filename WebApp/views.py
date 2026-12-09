@@ -1,5 +1,6 @@
 import unicodedata
 import re
+from urllib.parse import urlencode
 
 from django.shortcuts import render
 from django.core.paginator import Paginator
@@ -14,9 +15,43 @@ def _normalize(text):
     return re.sub(r'[^a-z0-9]+', ' ', text.lower()).strip()
 
 
+DEPARTEMENTS = {
+    75: 'Paris', 77: 'Seine-et-Marne', 78: 'Yvelines', 91: 'Essonne',
+    92: 'Hauts-de-Seine', 93: 'Seine-Saint-Denis', 94: 'Val-de-Marne', 95: "Val-d'Oise",
+}
+
+
+def _apply_filters(request, localisations):
+    """Filtre par nombre de fleurs et par département (?fleurs=...&departement=...)."""
+    # Tri inversé : de « 4 fleurs » à « 1 fleur »
+    labels = sorted(set(Localisation.objects.values_list('label_vvf', flat=True)), reverse=True)
+    codes = sorted(set(Localisation.objects.values_list('departement', flat=True)))
+    departements = [(str(code), DEPARTEMENTS.get(code, '')) for code in codes]
+
+    # Les valeurs inconnues sont ignorées
+    active = {}
+    fleurs = request.GET.get('fleurs', '')
+    if fleurs in labels:
+        localisations = localisations.filter(label_vvf=fleurs)
+        active['fleurs'] = fleurs
+    departement = request.GET.get('departement', '')
+    if departement in dict(departements):
+        localisations = localisations.filter(departement=int(departement))
+        active['departement'] = departement
+
+    context = {
+        'labels': labels,
+        'departements': departements,
+        'fleurs': active.get('fleurs', ''),
+        'departement': active.get('departement', ''),
+        'filter_query': urlencode(active),
+    }
+    return localisations, context
+
+
 # Create your views here.
 def index(request):
-    localisations = Localisation.objects.all()
+    localisations, filters = _apply_filters(request, Localisation.objects.all())
 
     # Commune choisie depuis la liste (?commune=<id>)
     commune_id = request.GET.get('commune', '')
@@ -74,9 +109,22 @@ def index(request):
         ).add_to(m if is_selected else marker_cluster)
 
 
+    # Avec un filtre, la carte se cadre sur les communes trouvées
+    if filters['filter_query'] and localisations and not selected:
+        latitudes = [loc.latitude for loc in localisations]
+        longitudes = [loc.longitude for loc in localisations]
+        m.fit_bounds(
+            [[min(latitudes), min(longitudes)], [max(latitudes), max(longitudes)]],
+            max_zoom=14,
+            # Marge pour que les marqueurs ne passent pas sous les filtres
+            padding_top_left=(30, 90),
+            padding_bottom_right=(30, 30),
+        )
+
     context = {
         'map': m.get_root().render(),
         'total_results': localisations.count(),
+        **filters,
     }
     return render(request, 'index.html', context)
 
@@ -84,7 +132,7 @@ def index(request):
 
 
 def list_view(request):
-    localisations = Localisation.objects.all()
+    localisations, filters = _apply_filters(request, Localisation.objects.all())
     
     # Recherche par nom de ville, code postal ou département
     query = request.GET.get('q', '').strip()
@@ -107,9 +155,14 @@ def list_view(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
     
+    # Paramètres à conserver d'une page à l'autre
+    page_query = '&'.join(filter(None, [filters['filter_query'], urlencode({'q': query}) if query else '']))
+
     context = {
         'page_obj': page_obj,
         'total_results': paginator.count,
         'query': query,
+        'page_query': page_query,
+        **filters,
     }
     return render(request, 'list_view.html', context)

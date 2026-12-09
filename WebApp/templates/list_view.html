@@ -11,7 +11,7 @@
                     
                     <!-- View Toggle -->
                     <div class="btn-group" role="group">
-                        <a href="{% url 'index' %}" class="btn btn-outline-primary">
+                        <a href="{% url 'index' %}{% if filter_query %}?{{ filter_query }}{% endif %}" class="btn btn-outline-primary">
                             <i class="fa fa-map"></i> Carte
                         </a>
                         <a href="{% url 'list_view' %}" class="btn btn-primary">
@@ -33,10 +33,13 @@
                             <button type="submit" class="btn btn-primary">
                                 <i class="fa fa-search"></i> Rechercher
                             </button>
-                            {% if query %}
+                            {% if page_query %}
                             <a href="{% url 'list_view' %}" class="btn btn-outline-secondary">Effacer</a>
                             {% endif %}
                         </div>
+                    </div>
+                    <div class="d-flex flex-wrap mt-2">
+                        {% include '_filtres.html' %}
                     </div>
                 </form>
 
@@ -153,12 +156,12 @@
         <ul class="pagination justify-content-center">
             {% if page_obj.has_previous %}
                 <li class="page-item">
-                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page=1">
+                    <a class="page-link" href="?{% if page_query %}{{ page_query }}&{% endif %}page=1">
                         <i class="fa fa-angle-double-left"></i> Première
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                    <a class="page-link" href="?{% if page_query %}{{ page_query }}&{% endif %}page={{ page_obj.previous_page_number }}">
                         <i class="fa fa-angle-left"></i> Précédente
                     </a>
                 </li>
@@ -171,19 +174,19 @@
                     </li>
                 {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
                     <li class="page-item">
-                        <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ num }}">{{ num }}</a>
+                        <a class="page-link" href="?{% if page_query %}{{ page_query }}&{% endif %}page={{ num }}">{{ num }}</a>
                     </li>
                 {% endif %}
             {% endfor %}
             
             {% if page_obj.has_next %}
                 <li class="page-item">
-                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
+                    <a class="page-link" href="?{% if page_query %}{{ page_query }}&{% endif %}page={{ page_obj.next_page_number }}">
                         Suivante <i class="fa fa-angle-right"></i>
                     </a>
                 </li>
                 <li class="page-item">
-                    <a class="page-link" href="?{% if query %}q={{ query|urlencode }}&{% endif %}page={{ page_obj.paginator.num_pages }}">
+                    <a class="page-link" href="?{% if page_query %}{{ page_query }}&{% endif %}page={{ page_obj.paginator.num_pages }}">
                         Dernière <i class="fa fa-angle-double-right"></i>
                     </a>
                 </li>

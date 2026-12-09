@@ -5,7 +5,7 @@
     <!-- View Toggle Buttons on Map -->
     <div style="position: absolute; top: 10px; right: 10px; z-index: 1000;">
         <div class="btn-group-vertical" role="group">
-            <a href="{% url 'list_view' %}" class="btn btn-sm btn-primary mb-1" title="Liste">
+            <a href="{% url 'list_view' %}{% if filter_query %}?{{ filter_query }}{% endif %}" class="btn btn-sm btn-primary mb-1" title="Liste">
                 <i class="fa fa-list"></i>
             </a>
             <button id="legend-toggle" class="btn btn-sm btn-outline-primary" title="Légende">
@@ -14,6 +14,17 @@
         </div>
     </div>
     
+    <!-- Filtres -->
+    <div style="position: absolute; top: 10px; left: 60px; right: 60px; z-index: 999; display: flex; justify-content: center; pointer-events: none;">
+        <form method="get" action="{% url 'index' %}" class="d-flex flex-wrap align-items-center bg-white rounded shadow-sm p-2" style="pointer-events: auto;">
+            {% include '_filtres.html' %}
+            <small class="text-muted mr-2">{{ total_results }} commune{{ total_results|pluralize }}</small>
+            {% if filter_query %}
+            <a href="{% url 'index' %}" class="btn btn-sm btn-outline-secondary">Effacer</a>
+            {% endif %}
+        </form>
+    </div>
+
     <!-- Legend (Hidden by default) -->
     <div id="map-legend" style="position: absolute; top: 10px; right: 60px; z-index: 1000; background-color: white; 
     padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: Arial, sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.2); display: none;">
