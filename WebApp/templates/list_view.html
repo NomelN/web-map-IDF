@@ -61,11 +61,16 @@
                     <input type="hidden" name="longitude">
                 </form>
 
-                <div class="mt-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mt-2">
                     <small class="text-muted">
                         {{ total_results }} résultat{{ total_results|pluralize }}{% if query %} pour « {{ query }} »{% endif %}
                         (page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}){% if by_distance %}, du plus proche au plus éloigné (à vol d'oiseau){% endif %}
                     </small>
+                    {% if total_results %}
+                    <a href="{% url 'export_csv' %}{% if page_query %}?{{ page_query }}{% endif %}" class="btn btn-sm btn-outline-secondary">
+                        <i class="fa fa-download"></i> Exporter en CSV ({{ total_results }})
+                    </a>
+                    {% endif %}
                 </div>
             </div>
         </div>

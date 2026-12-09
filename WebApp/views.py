@@ -1,8 +1,10 @@
+import csv
 import math
 import unicodedata
 import re
 from urllib.parse import urlencode
 
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.core.paginator import Paginator
 from django.db.models import Count
@@ -152,19 +154,10 @@ def index(request):
 
 
 
-def list_view(request):
-    # « Autour de moi » : la position arrive en POST pour ne pas figurer dans l'URL
-    if request.method == 'POST':
-        position = _read_position(request.POST)
-        params = request.GET.copy()
-        params.pop('page', None)
-        if position:
-            request.session['position'] = position
-            params['tri'] = 'distance'
-        return redirect(f'{request.path}?{params.urlencode()}')
-
+def _select_localisations(request):
+    """Communes à afficher selon les filtres, la recherche et le tri demandés."""
     localisations, filters = _apply_filters(request, Localisation.objects.all())
-    
+
     # Recherche par nom de ville, code postal ou département
     query = request.GET.get('q', '').strip()
     if query:
@@ -191,7 +184,54 @@ def list_view(request):
         localisations.sort(key=lambda loc: loc.distance)
         for loc in localisations:
             loc.distance_label = f'{loc.distance:.1f} km'.replace('.', ',')
-    
+
+    return localisations, filters, query, by_distance
+
+
+def _safe_cell(value):
+    """Empêche un tableur d'interpréter un texte comme une formule."""
+    return "'" + value if value.startswith(('=', '+', '-', '@')) else value
+
+
+def export_csv(request):
+    localisations, _, _, by_distance = _select_localisations(request)
+
+    # BOM UTF-8 et point-virgule : le fichier s'ouvre directement dans Excel en français
+    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = 'attachment; filename="villes-fleuries.csv"'
+    response.write('\ufeff')
+    writer = csv.writer(response, delimiter=';')
+
+    header = ['Ville', 'Mairie', 'Adresse', 'Code postal', 'Département', 'Label', 'Latitude', 'Longitude']
+    if by_distance:
+        header.append('Distance (km)')
+    writer.writerow(header)
+
+    for loc in localisations:
+        row = [
+            _safe_cell(loc.ville), _safe_cell(loc.mairie), _safe_cell(loc.adresse),
+            loc.code_postal, loc.departement, _safe_cell(loc.label_vvf),
+            loc.latitude, loc.longitude,
+        ]
+        if by_distance:
+            row.append(f'{loc.distance:.1f}'.replace('.', ','))
+        writer.writerow(row)
+    return response
+
+
+def list_view(request):
+    # « Autour de moi » : la position arrive en POST pour ne pas figurer dans l'URL
+    if request.method == 'POST':
+        position = _read_position(request.POST)
+        params = request.GET.copy()
+        params.pop('page', None)
+        if position:
+            request.session['position'] = position
+            params['tri'] = 'distance'
+        return redirect(f'{request.path}?{params.urlencode()}')
+
+    localisations, filters, query, by_distance = _select_localisations(request)
+
     # Pagination
     paginator = Paginator(localisations, 12)  # 12 results per page
     page_number = request.GET.get('page')
