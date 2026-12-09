@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h2 class="mb-2">Statistiques</h2>
+        <div class="btn-group mb-2" role="group">
+            <a href="{% url 'index' %}" class="btn btn-outline-primary"><i class="fa fa-map"></i> Carte</a>
+            <a href="{% url 'list_view' %}" class="btn btn-outline-primary"><i class="fa fa-list"></i> Liste</a>
+            <a href="{% url 'stats' %}" class="btn btn-primary"><i class="fa fa-chart-bar"></i> Statistiques</a>
+        </div>
+    </div>
+
+    <!-- Chiffres clés -->
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-muted">Communes labellisées</div>
+                <div class="chiffre chiffre-principal">{{ total }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-md-3 mb-3">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-muted">Communes 4 fleurs</div>
+                <div class="chiffre">{{ top_count }}</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-md-3 mb-3">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-muted">Départements représentés</div>
+                <div class="chiffre">{{ department_count }}</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-7 mb-3">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">Communes par département</h5>
+                {% include '_barres.html' with bars=department_bars %}
+            </div></div>
+        </div>
+        <div class="col-lg-5 mb-3">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">Communes par nombre de fleurs</h5>
+                {% include '_barres.html' with bars=label_bars %}
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card mb-3"><div class="card-body">
+        <h5 class="card-title">Détail par département et par niveau</h5>
+        <p class="text-muted small">Cliquez sur un nombre pour voir les communes.</p>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover tableau mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Département</th>
+                        {% for column in column_totals %}<th scope="col" class="text-right">{{ column.name }}</th>{% endfor %}
+                        <th scope="col" class="text-right">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in table %}
+                    <tr>
+                        <th scope="row" class="font-weight-normal">{{ row.name }}</th>
+                        {% for cell in row.cells %}
+                        <td class="text-right">{% if cell.count %}<a href="{% url 'list_view' %}?{{ cell.query }}">{{ cell.count }}</a>{% else %}<span class="text-muted">0</span>{% endif %}</td>
+                        {% endfor %}
+                        <td class="text-right font-weight-bold"><a href="{% url 'list_view' %}?{{ row.query }}">{{ row.total }}</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="font-weight-bold">
+                        <th scope="row">Total</th>
+                        {% for column in column_totals %}<td class="text-right"><a href="{% url 'list_view' %}?{{ column.query }}">{{ column.count }}</a></td>{% endfor %}
+                        <td class="text-right"><a href="{% url 'list_view' %}">{{ total }}</a></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div></div>
+</div>
+
+<style>
+.chiffre { font-size: 2rem; font-weight: 600; color: #191919; }
+.chiffre-principal { font-size: 3rem; line-height: 1.1; }
+
+.barres { list-style: none; padding: 0; margin: 0; }
+.barres a { display: flex; align-items: center; padding: 5px 4px; border-radius: 4px; color: #191919; }
+.barres a:hover, .barres a:focus { background: #f2f2f2; text-decoration: none; color: #191919; }
+.barres .nom { flex: 0 0 11rem; font-size: 0.875rem; }
+.barres .piste { flex: 1; display: flex; align-items: center; border-left: 1px solid #e7e7e7; min-width: 0; }
+.barres .barre { display: block; height: 18px; background: #257de0; border-radius: 0 4px 4px 0; }
+.barres a:hover .barre, .barres a:focus .barre { background: #1c63b3; }
+.barres .valeur { margin-left: 8px; font-size: 0.875rem; color: #666666; }
+
+.tableau { font-variant-numeric: tabular-nums; }
+</style>
+{% endblock %}

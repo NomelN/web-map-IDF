@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 
 from django.shortcuts import redirect, render
 from django.core.paginator import Paginator
+from django.db.models import Count
 import folium
 from .models import Localisation
 from folium.plugins import FastMarkerCluster, Fullscreen, LocateControl
@@ -217,3 +218,61 @@ def list_view(request):
         **filters,
     }
     return render(request, 'list_view.html', context)
+
+
+def _bar(name, count, maximum, total, params):
+    """Une barre du graphique, avec le lien vers la liste filtrée correspondante."""
+    return {
+        'name': name,
+        'count': count,
+        'ratio': f'{count / maximum:.4f}',
+        'share': f'{100 * count / total:.1f}'.replace('.', ','),
+        'query': urlencode(params),
+    }
+
+
+def stats(request):
+    rows = Localisation.objects.values('departement', 'label_vvf').annotate(n=Count('pk'))
+    counts = {(row['departement'], row['label_vvf']): row['n'] for row in rows}
+    codes = sorted({code for code, _ in counts})
+    labels = sorted({label for _, label in counts}, reverse=True)
+
+    by_code = {code: sum(counts.get((code, label), 0) for label in labels) for code in codes}
+    by_label = {label: sum(counts.get((code, label), 0) for code in codes) for label in labels}
+    total = sum(by_code.values())
+
+    department_bars = [
+        _bar(f'{code} - {DEPARTEMENTS.get(code, "")}', by_code[code],
+             max(by_code.values()), total, {'departement': code})
+        for code in sorted(codes, key=by_code.get, reverse=True)
+    ]
+    label_bars = [
+        _bar(label, by_label[label], max(by_label.values()), total, {'fleurs': label})
+        for label in labels
+    ]
+    table = [
+        {
+            'name': f'{code} - {DEPARTEMENTS.get(code, "")}',
+            'total': by_code[code],
+            'query': urlencode({'departement': code}),
+            'cells': [
+                {
+                    'count': counts.get((code, label), 0),
+                    'query': urlencode({'fleurs': label, 'departement': code}),
+                }
+                for label in labels
+            ],
+        }
+        for code in codes
+    ]
+
+    context = {
+        'total': total,
+        'top_count': by_label.get('4 fleurs', 0),
+        'department_count': len(codes),
+        'department_bars': department_bars,
+        'label_bars': label_bars,
+        'table': table,
+        'column_totals': label_bars,
+    }
+    return render(request, 'stats.html', context)

@@ -1,0 +1,13 @@
+<ul class="barres">
+    {% for bar in bars %}
+    <li>
+        <a href="{% url 'list_view' %}?{{ bar.query }}" title="{{ bar.name }} : {{ bar.count }} commune{{ bar.count|pluralize }}, {{ bar.share }} % du total">
+            <span class="nom">{{ bar.name }}</span>
+            <span class="piste">
+                <span class="barre" style="width: calc((100% - 3rem) * {{ bar.ratio }});"></span>
+                <span class="valeur">{{ bar.count }}</span>
+            </span>
+        </a>
+    </li>
+    {% endfor %}
+</ul>

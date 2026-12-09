@@ -8,6 +8,9 @@
             <a href="{% url 'list_view' %}{% if filter_query %}?{{ filter_query }}{% endif %}" class="btn btn-sm btn-primary mb-1" title="Liste">
                 <i class="fa fa-list"></i>
             </a>
+            <a href="{% url 'stats' %}" class="btn btn-sm btn-outline-primary mb-1 bg-white" title="Statistiques">
+                <i class="fa fa-chart-bar"></i>
+            </a>
             <button id="legend-toggle" class="btn btn-sm btn-outline-primary" title="Légende">
                 <i class="fa fa-info-circle"></i>
             </button>

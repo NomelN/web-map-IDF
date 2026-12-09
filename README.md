@@ -48,6 +48,7 @@ python manage.py runserver
 
 - Carte : http://127.0.0.1:8000/
 - Liste et recherche : http://127.0.0.1:8000/list/
+- Statistiques : http://127.0.0.1:8000/stats/
 - Administration : http://127.0.0.1:8000/admin/
 
 `Ctrl+C` arrête le serveur.
