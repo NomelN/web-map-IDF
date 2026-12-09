@@ -38,15 +38,30 @@
                             {% endif %}
                         </div>
                     </div>
-                    <div class="d-flex flex-wrap mt-2">
+                    <div class="d-flex flex-wrap align-items-center mt-2">
                         {% include '_filtres.html' %}
+                        <button type="button" id="around-me" class="btn btn-sm btn-outline-primary mr-2">
+                            <i class="fa fa-location-arrow"></i> Autour de moi
+                        </button>
+                        {% if by_distance %}
+                        <input type="hidden" name="tri" value="distance">
+                        <a href="{% url 'list_view' %}{% if alpha_query %}?{{ alpha_query }}{% endif %}" class="btn btn-sm btn-link">Tri alphabétique</a>
+                        {% endif %}
                     </div>
+                    <small id="around-me-error" class="text-danger" role="alert"></small>
+                </form>
+
+                <!-- Envoi de la position pour « Autour de moi » -->
+                <form method="post" id="position-form" action="{% url 'list_view' %}{% if page_query %}?{{ page_query }}{% endif %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="latitude">
+                    <input type="hidden" name="longitude">
                 </form>
 
                 <div class="mt-2">
                     <small class="text-muted">
                         {{ total_results }} résultat{{ total_results|pluralize }}{% if query %} pour « {{ query }} »{% endif %}
-                        (page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }})
+                        (page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}){% if by_distance %}, du plus proche au plus éloigné (à vol d'oiseau){% endif %}
                     </small>
                 </div>
             </div>
@@ -67,6 +82,7 @@
                                     <div class="col-md-6">
                                         <h3 class="card-title ville-nom mb-1">{{ localisation.ville }}</h3>
                                         <span class="badge badge-pill mb-2 {% if localisation.label_vvf == "4 fleurs" %}badge-success{% elif localisation.label_vvf == "3 fleurs" %}badge-warning{% elif localisation.label_vvf == "2 fleurs" %}badge-info{% else %}badge-secondary{% endif %}">🌸 {{ localisation.label_vvf }}</span>
+                                        {% if by_distance %}<span class="small font-weight-bold text-primary ml-2 mb-2"><i class="fa fa-location-arrow"></i> à {{ localisation.distance_label }}</span>{% endif %}
                                         <p class="card-text mb-1">
                                             <i class="fa fa-building text-muted mr-2"></i>
                                             {{ localisation.mairie }}
@@ -119,6 +135,7 @@
                             <div class="card-body d-flex flex-column">
                                 <div>
                                     <span class="badge badge-pill mb-2 {% if localisation.label_vvf == "4 fleurs" %}badge-success{% elif localisation.label_vvf == "3 fleurs" %}badge-warning{% elif localisation.label_vvf == "2 fleurs" %}badge-info{% else %}badge-secondary{% endif %}">🌸 {{ localisation.label_vvf }}</span>
+                                    {% if by_distance %}<span class="small font-weight-bold text-primary ml-2 mb-2"><i class="fa fa-location-arrow"></i> à {{ localisation.distance_label }}</span>{% endif %}
                                 </div>
                                 <p class="card-text small">
                                     <i class="fa fa-building text-muted"></i> {{ localisation.mairie }}
@@ -222,6 +239,29 @@ document.addEventListener('DOMContentLoaded', function() {
         gridToggle.classList.toggle('btn-primary', grid);
         gridToggle.classList.toggle('btn-outline-primary', !grid);
     }
+
+    // « Autour de moi »
+    const aroundMe = document.getElementById('around-me');
+    const aroundError = document.getElementById('around-me-error');
+    aroundMe.addEventListener('click', function() {
+        aroundError.textContent = '';
+        if (!navigator.geolocation || !window.isSecureContext) {
+            aroundError.textContent = "La géolocalisation n'est pas disponible (le site doit être en HTTPS).";
+            return;
+        }
+        aroundMe.disabled = true;
+        navigator.geolocation.getCurrentPosition(function(position) {
+            const form = document.getElementById('position-form');
+            form.elements.latitude.value = position.coords.latitude.toFixed(3);
+            form.elements.longitude.value = position.coords.longitude.toFixed(3);
+            form.submit();
+        }, function(error) {
+            aroundMe.disabled = false;
+            aroundError.textContent = error.code === error.PERMISSION_DENIED
+                ? "Accès à la position refusé. Autorisez-le dans les réglages du navigateur."
+                : "Position introuvable. Réessayez dans un instant.";
+        }, { timeout: 10000 });
+    });
 
     // Le choix liste/grille survit à une recherche ou à un changement de page
     showGrid(sessionStorage.getItem('vue') === 'grille');

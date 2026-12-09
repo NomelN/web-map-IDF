@@ -1,8 +1,9 @@
+import math
 import unicodedata
 import re
 from urllib.parse import urlencode
 
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.core.paginator import Paginator
 import folium
 from .models import Localisation
@@ -47,6 +48,25 @@ def _apply_filters(request, localisations):
         'filter_query': urlencode(active),
     }
     return localisations, context
+
+
+def _distance_km(lat1, lon1, lat2, lon2):
+    """Distance à vol d'oiseau entre deux points (formule de haversine)."""
+    lat1, lon1, lat2, lon2 = map(math.radians, (lat1, lon1, lat2, lon2))
+    a = (math.sin((lat2 - lat1) / 2) ** 2
+         + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2)
+    return 2 * 6371 * math.asin(math.sqrt(a))
+
+
+def _read_position(data):
+    """Renvoie [latitude, longitude] arrondies à environ 100 m, ou None si invalides."""
+    try:
+        latitude, longitude = float(data['latitude']), float(data['longitude'])
+    except (KeyError, ValueError):
+        return None
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        return None
+    return [round(latitude, 3), round(longitude, 3)]
 
 
 # Create your views here.
@@ -132,6 +152,16 @@ def index(request):
 
 
 def list_view(request):
+    # « Autour de moi » : la position arrive en POST pour ne pas figurer dans l'URL
+    if request.method == 'POST':
+        position = _read_position(request.POST)
+        params = request.GET.copy()
+        params.pop('page', None)
+        if position:
+            request.session['position'] = position
+            params['tri'] = 'distance'
+        return redirect(f'{request.path}?{params.urlencode()}')
+
     localisations, filters = _apply_filters(request, Localisation.objects.all())
     
     # Recherche par nom de ville, code postal ou département
@@ -149,6 +179,17 @@ def list_view(request):
 
     # Order by ville by default
     localisations = localisations.order_by('ville')
+
+    # Tri par distance si une position a été enregistrée
+    position = request.session.get('position')
+    by_distance = request.GET.get('tri') == 'distance' and position is not None
+    if by_distance:
+        localisations = list(localisations)
+        for loc in localisations:
+            loc.distance = _distance_km(*position, loc.latitude, loc.longitude)
+        localisations.sort(key=lambda loc: loc.distance)
+        for loc in localisations:
+            loc.distance_label = f'{loc.distance:.1f} km'.replace('.', ',')
     
     # Pagination
     paginator = Paginator(localisations, 12)  # 12 results per page
@@ -156,13 +197,23 @@ def list_view(request):
     page_obj = paginator.get_page(page_number)
     
     # Paramètres à conserver d'une page à l'autre
-    page_query = '&'.join(filter(None, [filters['filter_query'], urlencode({'q': query}) if query else '']))
+    extra = {}
+    if query:
+        extra['q'] = query
+    if by_distance:
+        extra['tri'] = 'distance'
+    page_query = '&'.join(filter(None, [filters['filter_query'], urlencode(extra)]))
 
     context = {
         'page_obj': page_obj,
         'total_results': paginator.count,
         'query': query,
         'page_query': page_query,
+        'by_distance': by_distance,
+        # Même filtres et recherche, en revenant à l'ordre alphabétique
+        'alpha_query': '&'.join(filter(None, [
+            filters['filter_query'], urlencode({'q': query}) if query else '',
+        ])),
         **filters,
     }
     return render(request, 'list_view.html', context)

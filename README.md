@@ -62,7 +62,7 @@ python manage.py runserver
 
 Le fichier `.env` et la base `db.sqlite3` ne sont pas versionnés : ne pas les ajouter à Git.
 
-En production, mettre `DEBUG=False`, une clé différente et le nom de domaine dans `ALLOWED_HOSTS`. Les fichiers statiques de l'administration doivent alors être servis par l'hébergeur.
+En production, mettre `DEBUG=False`, une clé différente et le nom de domaine dans `ALLOWED_HOSTS`. Les fichiers statiques de l'administration doivent alors être servis par l'hébergeur. Le site doit être en HTTPS pour que « Autour de moi » et la géolocalisation fonctionnent.
 
 ## En cas de problème
 
