@@ -1,24 +1,57 @@
 import csv
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 from ...models import Localisation
 
 
+# Noms de colonnes du fichier villes_idf_label_vvf.csv -> noms utilisés par la commande
+COLUMN_ALIASES = {
+    'organisme': 'mairie',
+    'rue_2': 'adresse_2',
+    'code_departement': 'departement',
+    'cp': 'code_postal',
+    'geocode2': 'wgs84',
+}
+REQUIRED_COLUMNS = {'mairie', 'label_vvf', 'adresse_2', 'departement', 'code_postal', 'ville', 'wgs84'}
+VALID_LABELS = {'1 fleur', '2 fleurs', '3 fleurs', '4 fleurs'}
+
+
 class Command(BaseCommand):
-    help = "Load data from communes d'iles de france labellisées villes et villages fleuris 2016"
+    help = (
+        "Charge les communes d'Île-de-France labellisées villes et villages fleuris "
+        "depuis un fichier CSV. Remplace toutes les communes existantes."
+    )
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            'csv_path', nargs='?',
+            default=str(settings.BASE_DIR / 'data' / 'villes_idf_label_vvf.csv'),
+            help='Chemin du fichier CSV (par défaut : data/villes_idf_label_vvf.csv)',
+        )
 
     def handle(self, *args, **options):
-        data_file = settings.BASE_DIR / 'data' / 'communes-dile-de-france-labellisees-villes-et-villages-fleuris-2016.csv'
+        data_file = options['csv_path']
         keys = (
-            "mairie", "label_vvf", "adresse_2", "departement", "libgeo",
-            "code_postal", "ville", "longitude", "latitude", "mairie",
-                )
+            "mairie", "label_vvf", "adresse_2", "departement",
+            "code_postal", "ville", "longitude", "latitude",
+        )
 
         records = []
-        with open(data_file, 'r', encoding='utf-8') as csvfile:
+        try:
+            csvfile = open(data_file, 'r', encoding='utf-8-sig')
+        except OSError as error:
+            raise CommandError(f'Fichier illisible : {error}')
+
+        with csvfile:
             reader = csv.DictReader(csvfile, delimiter=";")
+            columns = {COLUMN_ALIASES.get(name, name) for name in reader.fieldnames or []}
+            missing = REQUIRED_COLUMNS - columns
+            if missing:
+                raise CommandError(f'Colonnes manquantes dans le fichier : {", ".join(sorted(missing))}')
 
             for row in reader:
+                row = {COLUMN_ALIASES.get(name, name): value for name, value in row.items()}
                 latitude, longitude = map(float, row['wgs84'].split(','))
                 row['latitude'] = latitude
                 row['longitude'] = longitude
@@ -38,6 +71,10 @@ class Command(BaseCommand):
                 
                 records.append({k: row[k] for k in keys})
 
+        unknown = {r['label_vvf'] for r in records} - VALID_LABELS
+        if unknown:
+            raise CommandError(f'Niveaux inconnus dans le fichier : {", ".join(sorted(unknown))}')
+
         # Remove duplicates based on ville + code_postal combination
         unique_records = {}
         for record in records:
@@ -50,22 +87,22 @@ class Command(BaseCommand):
                 if len(record['adresse_2']) > len(existing['adresse_2']):
                     unique_records[key] = record
 
-        # Clear existing data to avoid conflicts
-        self.stdout.write('Clearing existing data...')
-        Localisation.objects.all().delete()
+        # Tout ou rien : une erreur en cours de chargement ne doit pas vider la base
+        with transaction.atomic():
+            self.stdout.write('Clearing existing data...')
+            Localisation.objects.all().delete()
 
-        # add the data to the database
-        self.stdout.write(f'Loading {len(unique_records)} unique records...')
-        for record in unique_records.values():
-            Localisation.objects.create(
-                mairie=record['mairie'],
-                ville=record['ville'],
-                adresse=record['adresse_2'],
-                code_postal=record['code_postal'],
-                departement=record['departement'],
-                longitude=record['longitude'],
-                latitude=record['latitude'],
-                label_vvf=record['label_vvf'],
-            )
+            self.stdout.write(f'Loading {len(unique_records)} unique records...')
+            for record in unique_records.values():
+                Localisation.objects.create(
+                    mairie=record['mairie'],
+                    ville=record['ville'],
+                    adresse=record['adresse_2'],
+                    code_postal=record['code_postal'],
+                    departement=record['departement'],
+                    longitude=record['longitude'],
+                    latitude=record['latitude'],
+                    label_vvf=record['label_vvf'],
+                )
         
         self.stdout.write(self.style.SUCCESS(f'Successfully loaded {len(unique_records)} localisations'))

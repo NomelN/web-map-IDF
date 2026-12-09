@@ -87,3 +87,5 @@ yarn-debug.log*
 yarn-error.log*
 
 CLAUDE.md 
+# Sauvegardes de la base
+db.sqlite3.*

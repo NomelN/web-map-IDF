@@ -78,7 +78,7 @@ En production, mettre `DEBUG=False`, une clé différente et le nom de domaine d
 | Le port 8000 est occupé | `python manage.py runserver 8001` |
 | Mot de passe administrateur oublié | `python manage.py changepassword <identifiant>` |
 
-**Attention :** `load_data` efface toutes les communes avant de recharger le fichier CSV du dossier `data/`. Les modifications faites dans l'administration sont perdues.
+**Attention :** `load_data` efface toutes les communes avant de recharger un fichier CSV. Les modifications faites dans l'administration sont perdues. Sans argument, il lit `data/villes_idf_label_vvf.csv` ; pour un autre fichier : `python manage.py load_data chemin/du/fichier.csv`. En cas d'erreur dans le fichier, rien n'est modifié. Avant de recharger, sauvegarder la base : `cp db.sqlite3 db.sqlite3.sauvegarde`.
 
 ## Idées de fonctionnalités
 
